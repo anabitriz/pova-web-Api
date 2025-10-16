@@ -1,113 +1,162 @@
-// API música
-
-const express = require ('express');
+const express = require('express');
 const app = express();
-const port= 3000;
+const port = 3002;
 
-const musicas=
-[
-    {titulo: "Best Part", autor: "Daniel Caesar", duracao: "3:15"},
-    {titulo: "Get You", autor: "Daniel Caesar", duracao: "4:48"},    
-    { titulo: "Yellow", autor: "Codplay", duracao: "3:50"},
+app.use(express.json());
 
+let musicas = [
+  { id: 1, titulo: "Best Part", autor: "Daniel Caesar", duracao: 3 },
+  { id: 2, titulo: "Get You", autor: "Daniel Caesar", duracao: 4 },
+  { id: 3, titulo: "Yellow", autor: "Coldplay", duracao: 3 },
+  { id: 4, titulo: "Bohemian Rhapsody", autor: "Queen", duracao: 5 },
+  { id: 5, titulo: "Blinding Lights", autor: "The Weeknd", duracao: 6 }
 ];
 
-app.get('/musicas/', (req,res)  => {
-    res.json(musicas)
+let nextId = 6;
+
+// Listar todas as músicas
+app.get('/musicas', (req, res) => {
+  res.json(musicas);
 });
 
-app.get('/musicas/:titulo', (req,res)  => {
-    const titulo = (req.params.titulo)
-    const musica = musicas.find(m => m.titulo === titulo);
-
-if(musica) {
-        res.json(musica);
-    } else {
-        res.status(404).json({erro: 'musica n encontrada'})
-    }
-
+// Retornar música específica por id
+app.get('/musicas/:id', (req, res) => {
+  const id = parseInt(req.params.id);
+  const musica = musicas.find(m => m.id === id);
+  if (!musica) {
+    return res.status(404).json({ erro: 'Música não encontrada' });
+  }
+  res.json(musica);
 });
 
+// Criar nova música
+app.post('/musicas', (req, res) => {
+  const { titulo, autor, duracao } = req.body;
 
-app.post('/musicas', (req,res)  => {
-    const titulo = req.body.titulo;    
-    const autor = req.body.autor;
-    const duracao = req.body.duracao;
+  if (!titulo || !autor || !duracao) {
+    return res.status(400).json({ erro: 'titulo, autor e duracao são obrigatórios' });
+  }
 
-    const novamusica = { id: musicas.length +1, titulo:titulo, autor:autor, duracao:duracao}
-
-musicas.push(novamusica);
-res.status(201).json(novamusica);
-
+  const novamusica = { id: nextId++, titulo, autor, duracao: parseFloat(duracao) };
+  musicas.push(novamusica);
+  res.status(201).json(novamusica);
 });
 
+// Atualizar música pelo id
+app.put('/musicas/:id', (req, res) => {
+  const id = parseInt(req.params.id);
+  const musica = musicas.find(m => m.id === id);
 
+  if (!musica) {
+    return res.status(404).json({ erro: 'Música não encontrada' });
+  }
 
-app.put('/musicas/:titulo', (req, res) => {
-    const tituloAntigo = req.params.titulo;
-    const { titulo: novoTitulo, autor, duracao } = req.body;
+  const { titulo, autor, duracao } = req.body;
 
-    const musica = musicas.find(m => m.titulo === tituloAntigo);
+  if (titulo) {
+    musica.titulo = titulo;
+  }
+  if (autor) {
+    musica.autor = autor;
+  }
+  if (duracao) {
+    musica.duracao = parseFloat(duracao);
+  }
 
-    if(musica) {
-        musica.titulo = novoTitulo || musica.titulo;
-        musica.autor = autor || musica.autor;
-        musica.duracao = duracao || musica.duracao;
-
-        res.json(musica);
-    } else {
-        res.status(404).json({erro: 'Música não encontrada'});
-    }
-}); 
-
-
-app.delete('/musicas/:titulo', (req, res) =>{
-    const titulo = (req.params.titulo);
-    const index = musicas.findIndex(m => m.titulo === titulo);
-             
-
-        if (index !== -1){
-            const musicaDeletada = musicas.splice(index, 1);
-           
-            res.json(musicaDeletada)
-        }else{
-            res.status(404).json ({erro: 'ops! musica não encontrada...'});
-    }
-
-}
-);
-
-app.get('/musicas/filtro/autor/:autor', (req, res) =>{
-  const autor = req.params.autor.toLowerCase();
-  const filtrada = musicas.filter( m => m.autor.toLowerCase()=== autor);
-  res.json(filtradas); 
+  res.json(musica);
 });
 
+// Deletar música pelo id
+app.delete('/musicas/:id', (req, res) => {
+  const id = parseInt(req.params.id);
+  const index = musicas.findIndex(m => m.id === id);
 
+  if (index === -1) {
+    return res.status(404).json({ erro: 'Música não encontrada' });
+  }
 
-app.get('/musicas/qtd', (req, res) => {
-  res.json({ qtd: musicas.length });
+  const musicaDeletada = musicas.splice(index, 1);
+  res.json(musicaDeletada[0]);
 });
 
+// Rota para filtrar músicas por duração máxima (exemplo de filtro)
+app.get('/musicas/filtro/duracao/:max', (req, res) => {
+  const max = parseFloat(req.params.max);
+  if (isNaN(max) || max <= 0) {
+    return res.status(400).json({ erro: 'Duração máxima inválida' });
+  }
+  const filtradas = musicas.filter(m => m.duracao <= max);
+  res.json({ quantidade: filtradas.length, musicas: filtradas });
+});
 
+// Retornar a quantidade total de músicas
+app.get('/musicas/quantidade', (req, res) => {
+  res.json({ quantidade: musicas.length });
+});
+
+// Retornar a primeira música cadastrada
 app.get('/musicas/primeira', (req, res) => {
-  if (musicas.length === 0) 
-    return res.status(404).json({ erro: 'Nenhuma Música no cadastro' });
+  if (musicas.length === 0) return res.status(404).json({ erro: 'Nenhuma música cadastrada' });
   res.json(musicas[0]);
 });
 
-
-app.get('/musicas/ultimas', (req, res) => {
-  if (musicas.length === 0) return res.status(404).json({ erro: 'Nenhuma Música no cadastro' });
+// Retornar a última música cadastrada
+app.get('/musicas/ultima', (req, res) => {
+  if (musicas.length === 0) return res.status(404).json({ erro: 'Nenhuma música cadastrada' });
   res.json(musicas[musicas.length - 1]);
 });
 
+// Cadastrar várias músicas de uma vez
+app.post('/musicas/multiplas', (req, res) => {
+  const novasMusicas = req.body;
+  if (!Array.isArray(novasMusicas)) {
+    return res.status(400).json({ erro: 'Deve enviar um array de músicas' });
+  }
+  if (novasMusicas.length === 0) {
+    return res.status(400).json({ erro: 'Array de músicas vazio' });
+  }
 
+  const adicionadas = [];
+  const invalidas = [];
 
+  novasMusicas.forEach((musica, i) => {
+    if (musica.titulo && musica.autor && musica.duracao) {
+      const novaMusica = {
+        id: nextId++,
+        titulo: musica.titulo,
+        autor: musica.autor,
+        duracao: parseFloat(musica.duracao)
+      };
+      musicas.push(novaMusica);
+      adicionadas.push(novaMusica);
+    } else {
+      invalidas.push({ indice: i, musica });
+    }
+  });
 
+  res.status(201).json({
+    mensagem: `${adicionadas.length} músicas adicionadas`,
+    adicionadas,
+    invalidas: invalidas.length > 0 ? invalidas : undefined
+  });
+});
 
+// Retornar dados estatísticos da lista de músicas
+app.get('/musicas/estatisticas', (req, res) => {
+  if (musicas.length === 0) {
+    return res.json({ mensagem: 'Nenhuma música cadastrada para estatísticas' });
+  }
 
+  const somaDuracao = musicas.reduce((acc, m) => acc + m.duracao, 0);
+  const mediaDuracao = somaDuracao / musicas.length;
+
+  res.json({
+    total: musicas.length,
+    duracaoTotal: parseFloat(somaDuracao.toFixed(2)),
+    mediaDuracao: parseFloat(mediaDuracao.toFixed(2))
+  });
+});
 
 app.listen(port, () => {
-    console.log("Servidor em execução : http://localhost:3000")
+  console.log(`Servidor rodando em http://localhost:${port}`);
 });
